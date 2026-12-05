@@ -1,96 +1,73 @@
+import { collection, getDocs, addDoc, updateDoc, doc, deleteDoc, query, orderBy, getDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import { Resource, Booking, Ticket, Notification } from "../types";
-
-const API_BASE = "/api";
 
 export const apiService = {
   // Resources
   async getResources(): Promise<Resource[]> {
-    const res = await fetch(`${API_BASE}/resources`);
-    if (!res.ok) throw new Error("Failed to fetch resources");
-    return res.json();
+    const querySnapshot = await getDocs(collection(db, "resources"));
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Resource));
   },
 
   async createResource(resource: Partial<Resource>): Promise<Resource> {
-    const res = await fetch(`${API_BASE}/resources`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(resource),
-    });
-    if (!res.ok) throw new Error("Failed to create resource");
-    return res.json();
+    const docRef = await addDoc(collection(db, "resources"), resource);
+    const newDoc = await getDoc(docRef);
+    return { id: newDoc.id, ...newDoc.data() } as Resource;
   },
 
-  async searchResources(query: string): Promise<Resource[]> {
+  async searchResources(queryStr: string): Promise<Resource[]> {
     const resources = await this.getResources();
     return resources.filter(r => 
-      r.name.toLowerCase().includes(query.toLowerCase()) ||
-      r.location.toLowerCase().includes(query.toLowerCase()) ||
-      r.type.toLowerCase().includes(query.toLowerCase())
+      r.name.toLowerCase().includes(queryStr.toLowerCase()) ||
+      r.location.toLowerCase().includes(queryStr.toLowerCase()) ||
+      r.type.toLowerCase().includes(queryStr.toLowerCase())
     );
   },
 
   // Bookings
   async getBookings(): Promise<Booking[]> {
-    const res = await fetch(`${API_BASE}/bookings`);
-    if (!res.ok) throw new Error("Failed to fetch bookings");
-    return res.json();
+    const querySnapshot = await getDocs(collection(db, "bookings"));
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Booking));
   },
 
   async createBooking(booking: Partial<Booking>): Promise<Booking> {
-    const res = await fetch(`${API_BASE}/bookings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(booking),
-    });
-    if (!res.ok) throw new Error("Failed to create booking");
-    return res.json();
+    const docRef = await addDoc(collection(db, "bookings"), booking);
+    const newDoc = await getDoc(docRef);
+    return { id: newDoc.id, ...newDoc.data() } as Booking;
   },
 
   // Tickets
   async getTickets(): Promise<Ticket[]> {
-    const res = await fetch(`${API_BASE}/tickets`);
-    if (!res.ok) throw new Error("Failed to fetch tickets");
-    return res.json();
+    const querySnapshot = await getDocs(collection(db, "tickets"));
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ticket));
   },
 
   async createTicket(ticket: Partial<Ticket>): Promise<Ticket> {
-    const res = await fetch(`${API_BASE}/tickets`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(ticket),
-    });
-    if (!res.ok) throw new Error("Failed to create ticket");
-    return res.json();
+    const docRef = await addDoc(collection(db, "tickets"), ticket);
+    const newDoc = await getDoc(docRef);
+    return { id: newDoc.id, ...newDoc.data() } as Ticket;
   },
 
   // Notifications
   async getNotifications(): Promise<Notification[]> {
-    const res = await fetch(`${API_BASE}/notifications`);
-    if (!res.ok) throw new Error("Failed to fetch notifications");
-    return res.json();
+    const q = query(collection(db, "notifications"), orderBy("createdAt", "desc"));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
   },
 
   async createNotification(notification: Partial<Notification>): Promise<Notification> {
-    const res = await fetch(`${API_BASE}/notifications`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(notification),
-    });
-    if (!res.ok) throw new Error("Failed to create notification");
-    return res.json();
+    const docRef = await addDoc(collection(db, "notifications"), notification);
+    const newDoc = await getDoc(docRef);
+    return { id: newDoc.id, ...newDoc.data() } as Notification;
   },
 
   async markNotificationAsRead(id: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
-      method: "PATCH",
-    });
-    if (!res.ok) throw new Error("Failed to mark notification as read");
+    const docRef = doc(db, "notifications", id);
+    await updateDoc(docRef, { read: true });
   },
 
   async deleteNotification(id: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/notifications/${id}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) throw new Error("Failed to delete notification");
+    const docRef = doc(db, "notifications", id);
+    await deleteDoc(docRef);
   }
 };

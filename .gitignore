@@ -1,8 +1,36 @@
+# Dependencies
 node_modules/
-build/
+
+# Build outputs
 dist/
+build/
+.vite/
+
+# Test & coverage
 coverage/
-.DS_Store
+
+# Logs
 *.log
-.env*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+firebase-debug.log*
+firestore-debug.log*
+
+# Environment & local Firebase config
+.env
+.env.*
 !.env.example
+firebase-applet-config.json
+
+# Duplicate lockfile (npm package-lock.json is authoritative)
+bun.lock
+
+# OS, Editor & Workspace internals
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+.aistudio/
