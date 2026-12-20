@@ -116,15 +116,6 @@ npm run build
 
 [WRITE MY ROLE HERE]
 
-## Screenshots
-
-> **TODO:** Add application screenshots before publishing.
-
-- **Login & Role Portal**: `![Login Portal](docs/screenshots/login.png)` *(TODO)*
-- **Overview Dashboard (Light & Dark Mode)**: `![Overview Dashboard](docs/screenshots/overview.png)` *(TODO)*
-- **Resource Catalogue & QR Modal**: `![Resource Catalogue](docs/screenshots/catalogue.png)` *(TODO)*
-- **Bookings & Maintenance Tickets**: `![Bookings and Tickets](docs/screenshots/bookings-tickets.png)` *(TODO)*
-
 ## License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
