@@ -1,13 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { UserProfile, UserRole } from "./types";
-import { auth, db } from "./lib/firebase";
-import { 
-  onAuthStateChanged, 
-  signInWithPopup, 
-  GoogleAuthProvider, 
-  signOut 
+import { auth, db, isFirebaseConfigured } from "./lib/firebase";
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -17,6 +17,7 @@ interface AuthContextType {
   updateUserRoleInDb: (role: UserRole) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
+  isDemoMode: boolean;
   theme: "light" | "dark";
   toggleTheme: () => void;
 }
@@ -46,11 +47,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    // Listen to real firebase auth state changes
+    if (!auth || !db) {
+      const savedUser = localStorage.getItem("hub_user");
+      setUser(savedUser ? JSON.parse(savedUser) : null);
+      setIsLoading(false);
+      return;
+    }
+
+    const activeDb = db;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        // Fetch user from Firestore
-        const userDocRef = doc(db, "users", firebaseUser.uid);
+        const userDocRef = doc(activeDb, "users", firebaseUser.uid);
         try {
           const userDoc = await getDoc(userDocRef);
           if (userDoc.exists()) {
@@ -58,16 +65,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setUser({
               id: firebaseUser.uid,
               email: firebaseUser.email || "",
-              displayName: firebaseUser.displayName || "Google Operator",
+              displayName: firebaseUser.displayName || "Campus Member",
               role: (data.role as UserRole) || "USER",
               createdAt: data.createdAt || new Date().toISOString(),
             });
           } else {
-            // New Google User - create profile with default role "USER"
             const newUser: UserProfile = {
               id: firebaseUser.uid,
               email: firebaseUser.email || "",
-              displayName: firebaseUser.displayName || "Google Operator",
+              displayName: firebaseUser.displayName || "Campus Member",
               role: "USER",
               createdAt: new Date().toISOString(),
             };
@@ -81,23 +87,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         } catch (error) {
           console.error("Error reading/writing user doc in Firestore:", error);
-          // Fallback to local profile
           setUser({
             id: firebaseUser.uid,
             email: firebaseUser.email || "",
-            displayName: firebaseUser.displayName || "Google Operator",
+            displayName: firebaseUser.displayName || "Campus Member",
             role: "USER",
             createdAt: new Date().toISOString(),
           });
         }
       } else {
-        // Fallback or guest
         const savedUser = localStorage.getItem("hub_user");
-        if (savedUser) {
-          setUser(JSON.parse(savedUser));
-        } else {
-          setUser(null);
-        }
+        setUser(savedUser ? JSON.parse(savedUser) : null);
       }
       setIsLoading(false);
     });
@@ -106,12 +106,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = (role: UserRole) => {
-    // Standard mock user login for quickfill nodes
     const mockUser: UserProfile = {
       id: `u-${role.toLowerCase()}`,
       email: `${role.toLowerCase()}@campus.hub`,
       displayName: `${role.charAt(0) + role.slice(1).toLowerCase()} Operator`,
-      role: role,
+      role,
       createdAt: new Date().toISOString(),
     };
     setUser(mockUser);
@@ -119,31 +118,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginWithGoogle = async () => {
+    if (!auth) {
+      throw new Error("Firebase is not configured. Use demo credentials or set VITE_FIREBASE_* env vars.");
+    }
     const provider = new GoogleAuthProvider();
     await signInWithPopup(auth, provider);
   };
 
   const updateUserRoleInDb = async (newRole: UserRole) => {
     if (!user) return;
-    
-    // Update local state first
+    // Prevent client-side privilege escalation when backed by Firebase Auth.
+    if (auth?.currentUser) {
+      throw new Error("Role changes for authenticated Firebase users require an administrator.");
+    }
     const updatedUser = { ...user, role: newRole };
     setUser(updatedUser);
-
-    if (auth.currentUser) {
-      const userDocRef = doc(db, "users", auth.currentUser.uid);
-      try {
-        await updateDoc(userDocRef, { role: newRole });
-      } catch (err) {
-        console.error("Failed to update user role in Firestore:", err);
-      }
-    } else {
-      localStorage.setItem("hub_user", JSON.stringify(updatedUser));
-    }
+    localStorage.setItem("hub_user", JSON.stringify(updatedUser));
   };
 
   const logout = async () => {
-    if (auth.currentUser) {
+    if (auth?.currentUser) {
       await signOut(auth);
     }
     setUser(null);
@@ -151,17 +145,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider 
-      value={{ 
-        user, 
-        role: user?.role || null, 
-        login, 
-        loginWithGoogle, 
-        updateUserRoleInDb, 
-        logout, 
+    <AuthContext.Provider
+      value={{
+        user,
+        role: user?.role || null,
+        login,
+        loginWithGoogle,
+        updateUserRoleInDb,
+        logout,
         isLoading,
+        isDemoMode: !isFirebaseConfigured,
         theme,
-        toggleTheme
+        toggleTheme,
       }}
     >
       {children}

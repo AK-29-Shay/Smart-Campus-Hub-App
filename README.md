@@ -1,121 +1,86 @@
 # Smart Campus Hub
 
-A role-based campus operations web application for browsing facilities, creating resource bookings, logging maintenance tickets, and tracking system notifications.
+[![CI](https://github.com/AK-29-Shay/Smart-Campus-Hub-App/actions/workflows/ci.yml/badge.svg)](https://github.com/AK-29-Shay/Smart-Campus-Hub-App/actions/workflows/ci.yml)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Firebase](https://img.shields.io/badge/Firebase-12-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## Features
+A lightweight, role-based campus operations dashboard built with **React 19, TypeScript, Vite 6, Tailwind CSS v4, and Firebase** (with automatic local Demo Mode when Firebase environment variables are absent).
 
-- **Role-Based Access & Authentication**: Supports Google Sign-In via Firebase Authentication (`signInWithPopup`) with user profiles stored in Cloud Firestore (`users` collection), plus role-gated routes for `USER`, `ADMIN`, and `TECHNICIAN` views. *(A local demo credential login form is also included in `src/App.tsx` for quick role testing; see security notes before production deployment.)*
-- **Role-Specific Overview Dashboard**: Displays role-tailored summary cards, activity logs, and schedule or node allocation panels for `USER`, `ADMIN`, and `TECHNICIAN` roles *(currently rendered using static sample metrics in `src/pages/Overview.tsx`)*.
-- **Resource Catalogue & QR Code Generator**: Fetches campus assets from Firestore (`resources` collection), supports filtering by asset type (`LECTURE_HALL`, `LAB`, `MEETING_ROOM`, `EQUIPMENT`), name, and location, and generates a QR code modal (`qrcode.react`) pointing to `/catalogue/<resourceId>`.
-- **Resource Bookings**: Lists existing bookings from Firestore (`bookings` collection) and provides a modal form to submit new booking records and trigger a booking notification.
-- **Maintenance & Incident Ticketing**: Accessible to `ADMIN` and `TECHNICIAN` roles; fetches and searches fault tickets from Firestore (`tickets` collection), creates new tickets with category, priority, and location, and dispatches system alerts.
-- **Notifications Feed**: Reads notifications ordered by `createdAt` descending from Firestore (`notifications` collection), with mark-as-read and delete actions.
-- **Responsive Navigation & Theme Toggle**: Includes a desktop sidebar, a mobile bottom navigation bar, a live header clock, and a persistent light/dark mode toggle.
+> Looking for the full-stack Java/Spring Boot + MongoDB university group platform? See [`it3030-paf-2026-smart-campus-group58`](https://github.com/AK-29-Shay/it3030-paf-2026-smart-campus-group58).
+
+## Problem Statement
+
+Campus staff and students need a fast, responsive portal to browse rooms and labs, reserve facilities, generate resource QR codes, log maintenance faults, and receive operational notifications. Smart Campus Hub provides a clean SPA prototype that runs out of the box in Demo Mode and connects seamlessly to Firebase Auth + Cloud Firestore when configured.
+
+## Key Features
+
+- **Role-Gated Views (`USER`, `ADMIN`, `TECHNICIAN`):** Google Sign-In via Firebase Auth or local quick-fill Demo Mode. Client-side role self-promotion is disabled when backed by Firebase.
+- **Resource Catalogue & QR Generator:** Filter assets (`LECTURE_HALL`, `LAB`, `MEETING_ROOM`, `EQUIPMENT`) and generate scannable QR modals (`qrcode.react`).
+- **Facility Bookings:** Browse and submit booking requests with automatic notification dispatch.
+- **Maintenance Ticketing:** Create, search, and triage fault tickets with priority levels (Admin & Technician routes).
+- **Notifications Feed:** Ordered notifications with mark-as-read and delete controls.
+- **Responsive Shell & Dark Mode:** Desktop sidebar, mobile bottom navigation, live clock, and persistent theme toggle.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[User / Admin / Technician] --> UI[React 19 + Vite 6 SPA]
+    UI --> AUTH[AuthContext + Role Guards]
+    UI --> API[apiService]
+    API -->|VITE_FIREBASE_* set| FB[(Firebase Auth + Cloud Firestore)]
+    API -->|No env vars| DEMO[(In-Memory Demo Store)]
+```
 
 ## Tech Stack
 
-- **Frontend**: React 19, TypeScript (~5.8), Vite 6, React Router DOM 7, Tailwind CSS v4, Framer Motion, Lucide React, `qrcode.react`
-- **Backend / Host Server**: Node.js, Express 4 (`server.ts` serving `/api/health` and Vite middleware / static production files)
-- **Authentication & Database**: Firebase Web SDK v12 (Firebase Authentication & Cloud Firestore)
+- **Frontend:** React 19, TypeScript (~5.8), Vite 6, React Router DOM 7, Tailwind CSS v4, Framer Motion, Lucide React, `qrcode.react`
+- **Cloud Backend (Optional):** Firebase Auth & Cloud Firestore (hardened role-based `firestore.rules`)
+- **Host / Health Server:** Express 4 (`server.ts`, `/api/health`)
+- **Testing & CI:** Vitest unit tests, strict `tsc --noEmit`, GitHub Actions CI
 
-## Prerequisites
-
-- [Node.js](https://nodejs.org/) (v22 recommended) and `npm`
-- A [Firebase](https://firebase.google.com/) project with:
-  - **Authentication** enabled (Google provider)
-  - **Cloud Firestore** database created
-
-## Setup and Run Steps
-
-1. **Clone the repository and install dependencies**
-   ```bash
-   git clone <YOUR_REPO_URL>
-   cd smart-campus-hub
-   npm install
-   ```
-
-2. **Configure environment variables (optional)**
-   ```bash
-   cp .env.example .env
-   ```
-   Update `.env` with placeholder-free local values if needed (`NODE_ENV`, `DISABLE_HMR`, `GEMINI_API_KEY`, `APP_URL`).
-
-3. **Configure Firebase client settings**
-   ```bash
-   cp firebase-applet-config.example.json firebase-applet-config.json
-   ```
-   Replace all `YOUR_*` placeholders in `firebase-applet-config.json` with your own Firebase project's web app configuration (`projectId`, `appId`, `apiKey`, `authDomain`, `firestoreDatabaseId`, `storageBucket`, `messagingSenderId`, `oAuthClientId`). Keep `firebase-applet-config.json` untracked.
-
-4. **Review Firestore security rules**
-   Deploy `firestore.rules` to your Firebase project via the Firebase Console or CLI. Note that the current `firestore.rules` file contains a development fallback (`allow read, write: if request.auth != null;`) that should be tightened with role-based rules before production use.
-
-5. **Run the development server**
-   ```bash
-   npm run dev
-   ```
-   The Express + Vite dev server listens on `http://localhost:3000` (with health check at `GET /api/health`).
-
-6. **Build for production**
-   ```bash
-   npm run build
-   npm run preview
-   ```
-
-## How to Run Tests
-
-> **TODO:** No automated unit, integration, or end-to-end test framework (e.g., Vitest, Jest, or Playwright) is currently configured in `package.json`.
-
-The following static and build verification commands are available:
+## Local Setup
 
 ```bash
-# TypeScript type-checking
+git clone https://github.com/AK-29-Shay/Smart-Campus-Hub-App.git
+cd Smart-Campus-Hub-App
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. The app boots automatically in **Demo Mode** without any API keys.
+
+### Optional Firebase Setup
+
+Copy `.env.example` to `.env` and fill in your `VITE_FIREBASE_*` keys. Deploy `firestore.rules` (enforces owner-scoped bookings/notifications, admin-only resource writes, and blocks user role self-escalation).
+
+## Testing & Verification
+
+```bash
+# TypeScript check
 npm run lint
 
-# Production bundle build
+# Unit tests (Vitest)
+npm test
+
+# Production build
 npm run build
 ```
 
-## Project Structure
+## Live Demo
 
-```text
-.
-├── .env.example                        # Environment variable template
-├── .gitignore                          # Git ignore rules
-├── LICENSE                             # MIT License
-├── firebase-applet-config.example.json # Firebase client config template
-├── firestore.rules                     # Firestore security rules (dev starter)
-├── index.html                          # Vite HTML entry point
-├── metadata.json                       # App metadata
-├── package.json                        # Project scripts and dependencies
-├── server.ts                           # Express host server & Vite dev middleware
-├── tsconfig.json                       # TypeScript configuration
-├── vite.config.ts                      # Vite configuration
-└── src/
-    ├── App.tsx                         # Router, role gates, layout, login, theme toggle
-    ├── AuthContext.tsx                 # Firebase Auth, Firestore user profile & theme context
-    ├── index.css                       # Tailwind CSS v4 tokens & dark mode variables
-    ├── main.tsx                        # React entry point
-    ├── types.ts                        # TypeScript interfaces & role/status types
-    ├── components/ui/
-    │   ├── ResourceCard.tsx            # Resource card & QR code modal
-    │   └── TicketCard.tsx              # Incident ticket card
-    ├── lib/
-    │   ├── firebase.ts                 # Firebase app, Auth & Firestore initialization
-    │   └── utils.ts                    # Classname & date formatting helpers
-    ├── pages/
-    │   ├── Bookings.tsx                # Bookings list & allocation modal
-    │   ├── Catalogue.tsx               # Resource catalogue & filters
-    │   ├── Notifications.tsx           # System notifications feed
-    │   ├── Overview.tsx                # Role-based dashboard overview
-    │   └── Tickets.tsx                 # Maintenance ticket list & creation modal
-    └── services/
-        └── api.ts                      # Firestore CRUD service layer
-```
+- **Web Demo:** *(Pending Phase 4 Vercel deployment — works directly in Demo Mode with zero external keys.)*
 
-## My contribution
+## Screenshots
 
-[WRITE MY ROLE HERE]
+Store screenshots inside `docs/screenshots/` and embed them here (e.g., `overview.png`, `catalogue-qr.png`, `tickets.png`).
+
+## My Role
+
+- **Akshayan Ilankovan (`AK-29-Shay`)** — Full-stack architecture, role-based UI flows, Firebase Auth/Firestore integration, security rules hardening, Vitest test suite, and CI/CD setup.
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+Licensed under the [MIT License](LICENSE).

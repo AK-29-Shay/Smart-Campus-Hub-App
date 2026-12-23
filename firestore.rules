@@ -2,9 +2,72 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Development fallback (REMOVE FOR PRODUCTION)
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userRole() == "ADMIN";
+    }
+
+    function isStaff() {
+      return isSignedIn() && (userRole() == "ADMIN" || userRole() == "TECHNICIAN");
+    }
+
+    // Users can read their own profile and create it ONLY with role == USER.
+    // Role changes must be performed by an ADMIN (never self-escalated).
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role == "USER";
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // Resources: readable by signed-in users, managed by admins only.
+    match /resources/{resourceId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Bookings: readable/creatable by owner or admin; updates/deletes scoped.
+    match /bookings/{bookingId} {
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isStaff());
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == "PENDING";
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.status == "CANCELLED");
+      allow delete: if isAdmin();
+    }
+
+    // Tickets: reporter can create & view own; staff can view/update all.
+    match /tickets/{ticketId} {
+      allow read: if isSignedIn()
+        && (resource.data.reporterId == request.auth.uid || isStaff());
+      allow create: if isSignedIn()
+        && request.resource.data.reporterId == request.auth.uid;
+      allow update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // Notifications: scoped strictly to owner (staff may create alerts).
+    match /notifications/{notificationId} {
+      allow read, update, delete: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && (request.resource.data.userId == request.auth.uid || isStaff());
     }
   }
 }
